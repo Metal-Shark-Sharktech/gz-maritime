@@ -18,6 +18,7 @@
 #include "LiftDrag.hh"
 
 #include <algorithm>
+#include <chrono>
 #include <string>
 #include <vector>
 #include <cmath>
@@ -41,13 +42,13 @@
 #include "gz/sim/components/Name.hh"
 #include "gz/sim/components/ExternalWorldWrenchCmd.hh"
 #include "gz/sim/components/Pose.hh"
-#include "gz/sim/components/Wind.hh"
+#include "gz/sim/ocean_current/OceanCurrentSampler.hh"
 
 using namespace gz;
 using namespace sim;
-using namespace systems;
+using namespace maritime;
 
-class gz::sim::systems::LiftDragPrivate
+class gz::sim::maritime::LiftDragPrivate
 {
   // Initialize the system
   public: void Load(const EntityComponentManager &_ecm,
@@ -56,7 +57,12 @@ class gz::sim::systems::LiftDragPrivate
   /// \brief Compute lift and drag forces and update the corresponding
   /// components
   /// \param[in] _ecm Immutable reference to the EntityComponentManager
-  public: void Update(EntityComponentManager &_ecm);
+  /// \param[in] _time Simulation time, to ask the ocean current
+  public: void Update(EntityComponentManager &_ecm,
+                      const std::chrono::steady_clock::duration &_time);
+
+  /// \brief The world's gz-maritime ocean current, when it has one
+  public: ocean_current::OceanCurrentSampler oceanCurrent;
 
   /// \brief Model interface
   public: Model model{kNullEntity};
@@ -266,7 +272,11 @@ LiftDrag::LiftDrag()
 }
 
 //////////////////////////////////////////////////
-void LiftDragPrivate::Update(EntityComponentManager &_ecm)
+LiftDrag::~LiftDrag() = default;
+
+//////////////////////////////////////////////////
+void LiftDragPrivate::Update(EntityComponentManager &_ecm,
+    const std::chrono::steady_clock::duration &_time)
 {
   GZ_PROFILE("LiftDragPrivate::Update");
   // get linear velocity at cp in world frame
@@ -277,13 +287,6 @@ void LiftDragPrivate::Update(EntityComponentManager &_ecm)
   const auto worldPose =
       _ecm.Component<components::WorldPose>(this->linkEntity);
 
-  // get wind as a component from the _ecm
-  components::WorldLinearVelocity *windLinearVel = nullptr;
-  if(_ecm.EntityByComponents(components::Wind()) != kNullEntity){
-    Entity windEntity = _ecm.EntityByComponents(components::Wind());
-    windLinearVel =
-        _ecm.Component<components::WorldLinearVelocity>(windEntity);
-  }
   components::JointPosition *controlJointPosition = nullptr;
   if (this->controlJointEntity != kNullEntity)
   {
@@ -298,12 +301,13 @@ void LiftDragPrivate::Update(EntityComponentManager &_ecm)
 
   const auto &pose = worldPose->Data();
   const auto cpWorld = pose.Rot().RotateVector(this->cp);
+  // The foil is in the water: its inflow is relative to the ocean current at
+  // the center of pressure. gz-sim's wind entity carries the air wind and is
+  // not read.
+  const auto current =
+      this->oceanCurrent.At(pose.Pos() + cpWorld, _time);
   auto vel = worldLinVel->Data() + worldAngVel->Data().Cross(
-  cpWorld);
-  if (windLinearVel != nullptr){
-    vel = worldLinVel->Data() + worldAngVel->Data().Cross(
-    cpWorld) - windLinearVel->Data();
-  }
+  cpWorld) - current;
 
   if (vel.Length() <= 0.01)
   {
@@ -590,7 +594,8 @@ void LiftDrag::PreUpdate(const UpdateInfo &_info, EntityComponentManager &_ecm)
   // above
   if (this->dataPtr->initialized && this->dataPtr->validConfig)
   {
-    this->dataPtr->Update(_ecm);
+    this->dataPtr->oceanCurrent.Sync(_ecm);
+    this->dataPtr->Update(_ecm, _info.simTime);
   }
 }
 
@@ -599,4 +604,4 @@ GZ_ADD_PLUGIN(LiftDrag,
                     LiftDrag::ISystemConfigure,
                     LiftDrag::ISystemPreUpdate)
 
-GZ_ADD_PLUGIN_ALIAS(LiftDrag, "gz::sim::systems::LiftDrag")
+GZ_ADD_PLUGIN_ALIAS(LiftDrag, "gz::sim::maritime::LiftDrag")

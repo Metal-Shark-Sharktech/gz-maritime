@@ -15,8 +15,8 @@
  *
  */
 
-#ifndef GZ_SIM_SYSTEMS_LIFT_DRAG_HH_
-#define GZ_SIM_SYSTEMS_LIFT_DRAG_HH_
+#ifndef GZ_SIM_MARITIME_LIFT_DRAG_HH_
+#define GZ_SIM_MARITIME_LIFT_DRAG_HH_
 
 #include <memory>
 #include <gz/sim/System.hh>
@@ -27,13 +27,15 @@ namespace sim
 {
 // Inline bracket to help doxygen filtering.
 inline namespace GZ_SIM_VERSION_NAMESPACE {
-namespace systems
+namespace maritime
 {
   // Forward declaration
   class LiftDragPrivate;
 
-  /// \brief The LiftDrag system computes lift and drag forces enabling
-  /// simulation of aerodynamic robots.
+  /// \brief The LiftDrag system computes lift and drag forces on a foil in
+  /// the water: a rudder, a keel, a fin. The inflow is the foil's velocity
+  /// relative to the world's ocean current at the center of pressure, zero
+  /// without one; gz-sim's wind entity is not read.
   ///
   /// ## System Parameters
   ///
@@ -85,7 +87,7 @@ namespace systems
     public: LiftDrag();
 
     /// \brief Destructor
-    public: ~LiftDrag() override = default;
+    public: ~LiftDrag() override;
 
     // Documentation inherited
     public: void Configure(const Entity &_entity,
