@@ -1,0 +1,134 @@
+<?xml version="1.0"?>
+<!--
+  Boxes with no gravity, buoyancy or current, whose only drag is a force
+  table. "ahead" and "astern" share an odd surge table, "two_tables" adds one
+  in sway, "in_current" sits in a current of 1 m/s along x, and "bad_table"
+  names a component that does not exist, so its table is left out.
+-->
+<sdf version="1.9">
+  <world name="force_table">
+    <gravity>0 0 0</gravity>
+    <physics name="1ms" type="dart">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>0</real_time_factor>
+    </physics>
+    <plugin filename="gz-sim-physics-system"
+            name="gz::sim::systems::Physics"/>
+    <model name="ahead">
+      <pose>0 0 0 0 0 0</pose>
+      <link name="link">
+        <inertial>
+          <mass>10</mass>
+          <inertia>
+            <ixx>0.1</ixx><iyy>0.1</iyy><izz>0.1</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+          </inertia>
+        </inertial>
+      </link>
+      <plugin filename="gz-maritime-hydrodynamics-system"
+              name="gz::sim::maritime::Hydrodynamics">
+        <link_name>link</link_name>
+        <force_table>
+          <input>u</input>
+          <output>x</output>
+          <symmetry>odd</symmetry>
+          <points>0 0  1 -10  2 -40</points>
+        </force_table>
+      </plugin>
+    </model>
+    <model name="astern">
+      <pose>0 5 0 0 0 0</pose>
+      <link name="link">
+        <inertial>
+          <mass>10</mass>
+          <inertia>
+            <ixx>0.1</ixx><iyy>0.1</iyy><izz>0.1</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+          </inertia>
+        </inertial>
+      </link>
+      <plugin filename="gz-maritime-hydrodynamics-system"
+              name="gz::sim::maritime::Hydrodynamics">
+        <link_name>link</link_name>
+        <force_table>
+          <input>u</input>
+          <output>x</output>
+          <symmetry>odd</symmetry>
+          <points>0 0  1 -10  2 -40</points>
+        </force_table>
+      </plugin>
+    </model>
+    <model name="bad_table">
+      <pose>0 10 0 0 0 0</pose>
+      <link name="link">
+        <inertial>
+          <mass>10</mass>
+          <inertia>
+            <ixx>0.1</ixx><iyy>0.1</iyy><izz>0.1</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+          </inertia>
+        </inertial>
+      </link>
+      <plugin filename="gz-maritime-hydrodynamics-system"
+              name="gz::sim::maritime::Hydrodynamics">
+        <link_name>link</link_name>
+        <force_table>
+          <input>s</input>
+          <output>x</output>
+          <points>0 0  1 -10  2 -40</points>
+        </force_table>
+      </plugin>
+    </model>
+    <model name="two_tables">
+      <pose>0 15 0 0 0 0</pose>
+      <link name="link">
+        <inertial>
+          <mass>10</mass>
+          <inertia>
+            <ixx>0.1</ixx><iyy>0.1</iyy><izz>0.1</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+          </inertia>
+        </inertial>
+      </link>
+      <plugin filename="gz-maritime-hydrodynamics-system"
+              name="gz::sim::maritime::Hydrodynamics">
+        <link_name>link</link_name>
+        <force_table>
+          <input>u</input>
+          <output>x</output>
+          <symmetry>odd</symmetry>
+          <points>0 0  1 -10  2 -40</points>
+        </force_table>
+        <force_table>
+          <input>v</input>
+          <output>y</output>
+          <symmetry>odd</symmetry>
+          <points>0 0  1 -10  2 -40</points>
+        </force_table>
+      </plugin>
+    </model>
+    <model name="in_current">
+      <pose>0 20 0 0 0 0</pose>
+      <link name="link">
+        <inertial>
+          <mass>10</mass>
+          <inertia>
+            <ixx>0.1</ixx><iyy>0.1</iyy><izz>0.1</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+          </inertia>
+        </inertial>
+      </link>
+      <plugin filename="gz-maritime-hydrodynamics-system"
+              name="gz::sim::maritime::Hydrodynamics">
+        <link_name>link</link_name>
+        <default_current>1 0 0</default_current>
+        <force_table>
+          <input>u</input>
+          <output>x</output>
+          <symmetry>odd</symmetry>
+          <points>0 0  1 -10  2 -40</points>
+        </force_table>
+      </plugin>
+    </model>
+  </world>
+</sdf>

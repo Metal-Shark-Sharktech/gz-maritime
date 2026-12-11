@@ -195,6 +195,36 @@ namespace maritime
   ///   * `<lookup_current_y>` - CSV column for y current [string]
   ///   * `<lookup_current_z>` - CSV column for z current [string]
   ///
+  /// ### Force Tables
+  ///
+  /// For a force the damping terms cannot shape, such as a planing hull's
+  /// resistance hump, a `<force_table>` gives it point by point against one
+  /// component of the velocity relative to the water, taken at the centre
+  /// of pressure like the damping. Its outputs are added to the wrench
+  /// there, in the link's axes, as applied: a drag ahead is negative. The
+  /// table is linear between points and holds its end values beyond them.
+  /// Any number of tables may be given; without one nothing changes.
+  ///   * `<input>` - The velocity component: one of u v w p q r. [string]
+  ///   * `<output>` - The wrench components the columns add to, space
+  ///     separated: x y z k m n. [string]
+  ///   * `<symmetry>` - `none` (default): the table covers every input it
+  ///     is asked. `odd`: its first row is an input of 0 with outputs of 0,
+  ///     and an input below 0 gives the outputs of its magnitude, negated.
+  ///     [string]
+  ///   * `<points>` - Rows of the input followed by one value per output,
+  ///     inputs increasing. [m/s or rad/s; N or N m]
+  ///
+  /// A table that does not parse is reported and left out.
+  ///
+  /// \code{.xml}
+  ///   <force_table>
+  ///     <input>u</input>
+  ///     <output>x</output>
+  ///     <symmetry>odd</symmetry>
+  ///     <points>0 0  4 0  6 -12000  8 -20000</points>
+  ///   </force_table>
+  /// \endcode
+  ///
   /// ### Feature Flags
   ///   * `<disable_coriolis>` - Disable the plugin's legacy Coriolis
   ///     force. Note: does not disable the implicit Coriolis from

@@ -17,7 +17,12 @@
 #ifndef GZ_SIM_SYSTEMS_HYDRODYNAMICS_UTILS_HH_
 #define GZ_SIM_SYSTEMS_HYDRODYNAMICS_UTILS_HH_
 
+#include <algorithm>
 #include <cmath>
+#include <optional>
+#include <sstream>
+#include <string>
+#include <vector>
 
 #include <Eigen/Eigen>
 
@@ -172,6 +177,174 @@ namespace hydrodynamics
     C.block<3, 3>(3, 3) = -skew3(a2);
 
     return C;
+  }
+
+
+  /// \brief A force on the link read from a table against one component
+  /// of the velocity relative to the water: a measured resistance curve,
+  /// or what is left of one once the damping terms have taken their part.
+  struct ForceTable
+  {
+    /// \brief Index of the input in the state [u,v,w,p,q,r].
+    int input{0};
+
+    /// \brief Index in the wrench [x,y,z,k,m,n] of each output column.
+    std::vector<int> outputs;
+
+    /// \brief True when the table starts at an input of 0 with outputs of 0
+    /// and an input below 0 gives the outputs of its magnitude, negated.
+    bool odd{false};
+
+    /// \brief Input values, strictly increasing.
+    std::vector<double> inputs;
+
+    /// \brief The outputs at each input, one row per input [N or N m].
+    std::vector<std::vector<double>> rows;
+  };
+
+  /// \brief Read a force table from the text of its elements.
+  /// \param[in] _input Velocity component: one of u v w p q r.
+  /// \param[in] _outputs Wrench components, space separated: x y z k m n.
+  /// \param[in] _symmetry "none" or "odd".
+  /// \param[in] _points Rows of an input followed by one value per output.
+  /// \param[out] _error Why the table was refused.
+  /// \return The table, or nothing when the text does not describe one.
+  inline std::optional<ForceTable> parseForceTable(
+    const std::string &_input,
+    const std::string &_outputs,
+    const std::string &_symmetry,
+    const std::string &_points,
+    std::string &_error)
+  {
+    const std::string velocities = "uvwpqr";
+    const std::string wrench = "xyzkmn";
+    ForceTable table;
+    if (_input.size() != 1 || velocities.find(_input) == std::string::npos)
+    {
+      _error = "<input> [" + _input + "] is not one of u v w p q r";
+      return std::nullopt;
+    }
+    table.input = static_cast<int>(velocities.find(_input));
+
+    std::istringstream outputs(_outputs);
+    std::string name;
+    while (outputs >> name)
+    {
+      if (name.size() != 1 || wrench.find(name) == std::string::npos)
+      {
+        _error = "<output> [" + name + "] is not one of x y z k m n";
+        return std::nullopt;
+      }
+      table.outputs.push_back(static_cast<int>(wrench.find(name)));
+    }
+    if (table.outputs.empty())
+    {
+      _error = "<output> names no component";
+      return std::nullopt;
+    }
+
+    if (_symmetry == "odd")
+      table.odd = true;
+    else if (_symmetry != "none")
+    {
+      _error = "<symmetry> [" + _symmetry + "] is not none or odd";
+      return std::nullopt;
+    }
+
+    std::istringstream points(_points);
+    std::vector<double> numbers;
+    std::string word;
+    while (points >> word)
+    {
+      double value{0.0};
+      std::istringstream number(word);
+      std::string rest;
+      if (!(number >> value) || (number >> rest))
+      {
+        _error = "<points> holds [" + word + "], which is not a number";
+        return std::nullopt;
+      }
+      numbers.push_back(value);
+    }
+    const std::size_t width = 1 + table.outputs.size();
+    if (numbers.size() < 2 * width || numbers.size() % width != 0)
+    {
+      _error = "<points> needs at least two rows of " +
+        std::to_string(width) + " numbers";
+      return std::nullopt;
+    }
+    for (std::size_t i = 0; i < numbers.size(); i += width)
+    {
+      if (!table.inputs.empty() && numbers[i] <= table.inputs.back())
+      {
+        _error = "<points> inputs must increase";
+        return std::nullopt;
+      }
+      table.inputs.push_back(numbers[i]);
+      table.rows.emplace_back(numbers.begin() + i + 1,
+                              numbers.begin() + i + width);
+    }
+    // An odd table that is not zero at 0 would push a body at rest one
+    // way and flip at the slightest motion the other.
+    if (table.odd && (table.inputs.front() != 0.0 ||
+        std::any_of(table.rows.front().begin(), table.rows.front().end(),
+                    [](const double _v) { return _v != 0.0; })))
+    {
+      _error = "<points> of an odd table start with an input of 0 and "
+        "outputs of 0";
+      return std::nullopt;
+    }
+    return table;
+  }
+
+  /// \brief The wrench a force table puts on the link.
+  ///
+  /// Linear between points and held at the end values beyond them.
+  ///
+  /// \param[in] _table The table.
+  /// \param[in] _state 6x1 body-frame velocity relative to the water
+  /// [u,v,w,p,q,r]
+  /// \return The wrench [x,y,z,k,m,n] in the body frame, as applied
+  inline Eigen::Matrix<double, 6, 1> forceTableWrench(
+    const ForceTable &_table,
+    const Eigen::Matrix<double, 6, 1> &_state)
+  {
+    Eigen::Matrix<double, 6, 1> wrench =
+      Eigen::Matrix<double, 6, 1>::Zero();
+    double x = _state(_table.input);
+    double sign = 1.0;
+    if (_table.odd && x < 0.0)
+    {
+      x = -x;
+      sign = -1.0;
+    }
+
+    const auto &in = _table.inputs;
+    std::size_t lo = 0;
+    double weight = 0.0;
+    if (x <= in.front())
+    {
+      lo = 0;
+    }
+    else if (x >= in.back())
+    {
+      lo = in.size() - 1;
+    }
+    else
+    {
+      while (in[lo + 1] < x)
+        ++lo;
+      weight = (x - in[lo]) / (in[lo + 1] - in[lo]);
+    }
+
+    for (std::size_t c = 0; c < _table.outputs.size(); ++c)
+    {
+      double value = _table.rows[lo][c];
+      if (weight > 0.0)
+        value += weight * (_table.rows[lo + 1][c] - value);
+      wrench(_table.outputs[c]) += sign * value;
+    }
+    return wrench;
   }
 
 }  // namespace hydrodynamics
