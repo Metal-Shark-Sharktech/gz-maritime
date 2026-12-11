@@ -20,6 +20,7 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include <Eigen/Eigen>
 
@@ -67,6 +68,9 @@ class gz::sim::maritime::HydrodynamicsPrivateData
 
   /// \brief Contains the linear stability derivatives like $X_u, Y_v,$ etc.
   public: double stabilityLinearTerms[36] = {0};
+
+  /// \brief Forces read from tables, applied with the damping.
+  public: std::vector<hydro::ForceTable> forceTables;
 
   /// \brief The Gazebo Transport node
   public: transport::Node node;
@@ -488,6 +492,31 @@ void Hydrodynamics::Configure(
     }
   }
 
+  // Forces from tables. A table that does not parse is an error and is
+  // left out; the others still apply.
+  for (auto elem = _sdf->FindElement("force_table"); elem;
+       elem = elem->GetNextElement("force_table"))
+  {
+    const auto text = [&elem](const std::string &_name,
+                              const std::string &_default)
+    {
+      return elem->HasElement(_name) ?
+        elem->Get<std::string>(_name) : _default;
+    };
+    std::string error;
+    if (auto table = hydro::parseForceTable(text("input", ""),
+          text("output", ""), text("symmetry", "none"),
+          text("points", ""), error))
+    {
+      this->dataPtr->forceTables.push_back(*table);
+    }
+    else
+    {
+      gzerr << "Link [" << linkName << "]: <force_table> is ignored: "
+        << error << "." << std::endl;
+    }
+  }
+
   // The link's components this system reads. The world pose comes first:
   // the fluid added mass below can only be read once it exists.
   AddWorldPose(this->dataPtr->linkEntity, _ecm);
@@ -749,6 +778,11 @@ void Hydrodynamics::PreUpdate(
   const Eigen::Matrix<double, 6, 1> kDvec = Dmat * state;
 
   kTotalWrench += kDvec;
+
+  // Forces from tables, at the centre of pressure with the damping. They
+  // are given as applied, and kTotalWrench is applied negated.
+  for (const auto &table : this->dataPtr->forceTables)
+    kTotalWrench -= hydro::forceTableWrench(table, state);
 
   // Coriolis current-velocity correction for <fluid_added_mass>.
   //
