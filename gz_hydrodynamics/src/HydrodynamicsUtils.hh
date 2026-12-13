@@ -235,7 +235,14 @@ namespace hydrodynamics
         _error = "<output> [" + name + "] is not one of x y z k m n";
         return std::nullopt;
       }
-      table.outputs.push_back(static_cast<int>(wrench.find(name)));
+      const int output = static_cast<int>(wrench.find(name));
+      if (std::find(table.outputs.begin(), table.outputs.end(), output) !=
+          table.outputs.end())
+      {
+        _error = "<output> names [" + name + "] twice";
+        return std::nullopt;
+      }
+      table.outputs.push_back(output);
     }
     if (table.outputs.empty())
     {
@@ -295,6 +302,28 @@ namespace hydrodynamics
       return std::nullopt;
     }
     return table;
+  }
+
+  /// \brief The output a table writes that one of the others also writes.
+  /// \param[in] _table The table.
+  /// \param[in] _others The tables already read.
+  /// \return The output's name, x y z k m or n, or empty when it shares none.
+  inline std::string sharedOutput(const ForceTable &_table,
+                                  const std::vector<ForceTable> &_others)
+  {
+    const std::string wrench = "xyzkmn";
+    for (const auto &other : _others)
+    {
+      for (const int output : _table.outputs)
+      {
+        if (std::find(other.outputs.begin(), other.outputs.end(), output) !=
+            other.outputs.end())
+        {
+          return std::string(1, wrench[output]);
+        }
+      }
+    }
+    return "";
   }
 
   /// \brief The wrench a force table puts on the link.
