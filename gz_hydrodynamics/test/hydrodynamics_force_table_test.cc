@@ -146,8 +146,8 @@ TEST(HydrodynamicsForceTable, RefusesBadText)
 /// Boxes with the table's drag alone settle where it carries their push,
 /// ahead and astern, and on two tables at once. One pushed by nothing in a
 /// current settles at the water's speed: the table reads the velocity
-/// through the water. A table that does not parse adds nothing: that box
-/// keeps accelerating.
+/// through the water. A table that does not parse disables the plugin, so
+/// its good table adds nothing either: that box keeps accelerating.
 TEST(HydrodynamicsForceTable, SettlesWhereTheTableCarriesTheThrust)
 {
   TestFixture fixture(common::joinPaths(TEST_WORLD_DIR, "force_table.sdf"));

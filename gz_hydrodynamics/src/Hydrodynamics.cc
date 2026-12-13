@@ -492,8 +492,8 @@ void Hydrodynamics::Configure(
     }
   }
 
-  // Forces from tables. A table that does not parse is an error and is
-  // left out; the others still apply.
+  // Forces from tables. A table that does not parse leaves the plugin
+  // unconfigured, as a missing link does.
   for (auto elem = _sdf->FindElement("force_table"); elem;
        elem = elem->GetNextElement("force_table"))
   {
@@ -512,8 +512,11 @@ void Hydrodynamics::Configure(
     }
     else
     {
-      gzerr << "Link [" << linkName << "]: <force_table> is ignored: "
-        << error << "." << std::endl;
+      gzerr << "Link [" << linkName << "]: <force_table> is invalid: "
+        << error << "; the plugin is disabled."
+        << std::endl;
+      this->dataPtr->linkEntity = kNullEntity;
+      return;
     }
   }
 

@@ -214,7 +214,7 @@ namespace maritime
   ///   * `<points>` - Rows of the input followed by one value per output,
   ///     inputs increasing. [m/s or rad/s; N or N m]
   ///
-  /// A table that does not parse is reported and left out.
+  /// A table that does not parse is an error that disables the plugin.
   ///
   /// \code{.xml}
   ///   <force_table>

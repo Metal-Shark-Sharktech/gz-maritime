@@ -3,7 +3,8 @@
   Boxes with no gravity, buoyancy or current, whose only drag is a force
   table. "ahead" and "astern" share an odd surge table, "two_tables" adds one
   in sway, "in_current" sits in a current of 1 m/s along x, and "bad_table"
-  names a component that does not exist, so its table is left out.
+  has a good table and one naming a component that does not exist, so its
+  plugin is disabled.
 -->
 <sdf version="1.9">
   <world name="force_table">
@@ -72,6 +73,12 @@
       <plugin filename="gz-maritime-hydrodynamics-system"
               name="gz::sim::maritime::Hydrodynamics">
         <link_name>link</link_name>
+        <force_table>
+          <input>u</input>
+          <output>x</output>
+          <symmetry>odd</symmetry>
+          <points>0 0  1 -10  2 -40</points>
+        </force_table>
         <force_table>
           <input>s</input>
           <output>x</output>
