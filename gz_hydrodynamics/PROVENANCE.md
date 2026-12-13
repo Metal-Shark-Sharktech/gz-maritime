@@ -100,7 +100,8 @@ and nothing else. To see it against a newer upstream:
    planing hull's resistance hump. Opt-in: without the element nothing
    changes. Ours; not meant for upstream as it stands.
 
-This package is a fork until upstream has a current component its
-Hydrodynamics reads, deltas 4 to 6, the waves' water velocity (delta 7) and
-force tables (delta 8). Retire it when a Gazebo release that ROS ships carries
-them all, and switch the vehicles back to `gz-sim-hydrodynamics-system`.
+Deltas 7 and 8 are ours and keep this package a fork while a vehicle uses
+them. The rest waits on upstream: a current component its Hydrodynamics reads,
+and deltas 4 to 6. Retire the fork when a Gazebo release that ROS ships carries
+those and no vehicle uses delta 7 or 8, and switch the vehicles back to
+`gz-sim-hydrodynamics-system`.
