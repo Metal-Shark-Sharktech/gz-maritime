@@ -23,7 +23,6 @@
 #include <array>
 #include <map>
 #include <string>
-#include <vector>
 
 #include <gz/common/Filesystem.hh>
 #include <gz/math/Vector3.hh>
@@ -145,32 +144,18 @@ TEST(HydrodynamicsForceTable, RefusesBadText)
 }
 
 //////////////////////////////////////////////////
-/// Two tables may not write the same output.
-TEST(HydrodynamicsForceTable, FindsASharedOutput)
-{
-  const std::vector<hydro::ForceTable> others{
-    Table("u", "x", "none", "0 0  1 -10"),
-    Table("v", "y n", "none", "0 0 0  1 -10 -1")};
-  EXPECT_EQ("", hydro::sharedOutput(Table("r", "k", "none", "0 0  1 -1"),
-                                    others));
-  EXPECT_EQ("n", hydro::sharedOutput(
-      Table("r", "z n", "none", "0 0 0  1 -1 -1"), others));
-}
-
-//////////////////////////////////////////////////
 /// Boxes with the table's drag alone settle where it carries their push,
-/// ahead and astern, and on two tables at once. One pushed by nothing in a
-/// current settles at the water's speed: the table reads the velocity
-/// through the water. A table that does not parse disables the plugin, so
-/// its good table adds nothing either: that box keeps accelerating. So
-/// does the box whose two tables both write x.
+/// ahead and astern, on two tables at once, and on two tables that split
+/// one axis between them. One pushed by nothing in a current settles at the
+/// water's speed: the table reads the velocity through the water. A table that does not parse disables the plugin, so
+/// its good table adds nothing either: that box keeps accelerating.
 TEST(HydrodynamicsForceTable, SettlesWhereTheTableCarriesTheThrust)
 {
   TestFixture fixture(common::joinPaths(TEST_WORLD_DIR, "force_table.sdf"));
   const std::map<std::string, math::Vector3d> push{
     {"ahead", {25, 0, 0}}, {"astern", {-25, 0, 0}},
     {"two_tables", {25, 25, 0}}, {"in_current", {0, 0, 0}},
-    {"bad_table", {25, 0, 0}}, {"shared_output", {25, 0, 0}}};
+    {"bad_table", {25, 0, 0}}, {"split_axis", {25, 0, 0}}};
   std::map<std::string, math::Vector3d> velocity;
   fixture.OnPreUpdate([&](const UpdateInfo &, EntityComponentManager &_ecm)
   {
@@ -192,8 +177,8 @@ TEST(HydrodynamicsForceTable, SettlesWhereTheTableCarriesTheThrust)
   EXPECT_NEAR(-1.5, velocity["astern"].X(), 1e-2);
   EXPECT_NEAR(1.5, velocity["two_tables"].X(), 1e-2);
   EXPECT_NEAR(1.5, velocity["two_tables"].Y(), 1e-2);
+  EXPECT_NEAR(1.5, velocity["split_axis"].X(), 1e-2);
   EXPECT_NEAR(1.0, velocity["in_current"].X(), 1e-2);
   // 25 N on 10 kg for the whole run.
   EXPECT_NEAR(2.5 * steps * 1e-3, velocity["bad_table"].X(), 0.1);
-  EXPECT_NEAR(2.5 * steps * 1e-3, velocity["shared_output"].X(), 0.1);
 }

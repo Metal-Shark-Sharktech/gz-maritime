@@ -206,7 +206,8 @@ namespace maritime
   /// Any number of tables may be given; without one nothing changes.
   ///   * `<input>` - The velocity component: one of u v w p q r. [string]
   ///   * `<output>` - The wrench components the columns add to, space
-  ///     separated: x y z k m n. Each is written by one table at most.
+  ///     separated: x y z k m n, each at most once. Tables that write the
+  ///     same output add up, so one can carry what another leaves out.
   ///     [string]
   ///   * `<symmetry>` - `none` (default): the table covers every input it
   ///     is asked. `odd`: its first row is an input of 0 with outputs of 0,
@@ -215,8 +216,7 @@ namespace maritime
   ///   * `<points>` - Rows of the input followed by one value per output,
   ///     inputs increasing. [m/s or rad/s; N or N m]
   ///
-  /// A table that does not parse, or that writes an output another table
-  /// writes, is an error that disables the plugin.
+  /// A table that does not parse is an error that disables the plugin.
   ///
   /// \code{.xml}
   ///   <force_table>

@@ -304,28 +304,6 @@ namespace hydrodynamics
     return table;
   }
 
-  /// \brief The output a table writes that one of the others also writes.
-  /// \param[in] _table The table.
-  /// \param[in] _others The tables already read.
-  /// \return The output's name, x y z k m or n, or empty when it shares none.
-  inline std::string sharedOutput(const ForceTable &_table,
-                                  const std::vector<ForceTable> &_others)
-  {
-    const std::string wrench = "xyzkmn";
-    for (const auto &other : _others)
-    {
-      for (const int output : _table.outputs)
-      {
-        if (std::find(other.outputs.begin(), other.outputs.end(), output) !=
-            other.outputs.end())
-        {
-          return std::string(1, wrench[output]);
-        }
-      }
-    }
-    return "";
-  }
-
   /// \brief The wrench a force table puts on the link.
   ///
   /// Linear between points and held at the end values beyond them.

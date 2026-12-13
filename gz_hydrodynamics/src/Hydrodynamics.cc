@@ -492,8 +492,8 @@ void Hydrodynamics::Configure(
     }
   }
 
-  // Forces from tables. A table that does not parse, or that writes an
-  // output another table writes, disables the plugin as a missing link does.
+  // Forces from tables. A table that does not parse disables the plugin, as
+  // a missing link does.
   for (auto elem = _sdf->FindElement("force_table"); elem;
        elem = elem->GetNextElement("force_table"))
   {
@@ -507,16 +507,6 @@ void Hydrodynamics::Configure(
     auto table = hydro::parseForceTable(text("input", ""),
       text("output", ""), text("symmetry", "none"), text("points", ""),
       error);
-    if (table)
-    {
-      const auto shared =
-        hydro::sharedOutput(*table, this->dataPtr->forceTables);
-      if (!shared.empty())
-      {
-        error = "<output> [" + shared + "] is written by another table";
-        table.reset();
-      }
-    }
     if (table)
     {
       this->dataPtr->forceTables.push_back(*table);

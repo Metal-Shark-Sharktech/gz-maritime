@@ -4,7 +4,8 @@
   table. "ahead" and "astern" share an odd surge table, "two_tables" adds one
   in sway, "in_current" sits in a current of 1 m/s along x, and "bad_table"
   has a good table and one naming a component that does not exist, so its
-  plugin is disabled. So is "shared_output"'s, whose two tables both write x.
+  plugin is disabled. "split_axis" has the surge table split in two halves
+  that add up to it.
 -->
 <sdf version="1.9">
   <world name="force_table">
@@ -137,7 +138,7 @@
         </force_table>
       </plugin>
     </model>
-    <model name="shared_output">
+    <model name="split_axis">
       <pose>0 25 0 0 0 0</pose>
       <link name="link">
         <inertial>
@@ -155,13 +156,13 @@
           <input>u</input>
           <output>x</output>
           <symmetry>odd</symmetry>
-          <points>0 0  1 -10  2 -40</points>
+          <points>0 0  1 -5  2 -20</points>
         </force_table>
         <force_table>
-          <input>v</input>
-          <output>y x</output>
+          <input>u</input>
+          <output>x</output>
           <symmetry>odd</symmetry>
-          <points>0 0 0  1 -10 0  2 -40 0</points>
+          <points>0 0  1 -5  2 -20</points>
         </force_table>
       </plugin>
     </model>
