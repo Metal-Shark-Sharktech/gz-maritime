@@ -22,8 +22,12 @@
 
 #include <array>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <string>
+#include <vector>
 
+#include <gz/common/Console.hh>
 #include <gz/common/Filesystem.hh>
 #include <gz/math/Vector3.hh>
 
@@ -33,6 +37,7 @@
 #include <gz/sim/TestFixture.hh>
 #include <gz/sim/components/Model.hh>
 #include <gz/sim/components/Name.hh>
+#include <spdlog/sinks/base_sink.h>
 
 #include "HydrodynamicsUtils.hh"
 
@@ -81,6 +86,33 @@ Link LinkOf(const EntityComponentManager &_ecm, const std::string &_model)
                                                components::Name(_model));
   return Link(Model(model).LinkByName(_ecm, "link"));
 }
+
+/// \brief What the server logs, kept for the test to count.
+class Log : public spdlog::sinks::base_sink<std::mutex>
+{
+  /// \brief How many messages so far contain _text.
+  /// \param[in] _text The text to look for.
+  /// \return The count.
+  public: std::size_t Count(const std::string &_text)
+  {
+    const std::lock_guard<std::mutex> lock(this->mutex_);
+    std::size_t n = 0;
+    for (const auto &line : this->lines)
+      n += line.find(_text) != std::string::npos;
+    return n;
+  }
+
+  // Documentation inherited
+  protected: void sink_it_(const spdlog::details::log_msg &_msg) override
+  {
+    this->lines.emplace_back(_msg.payload.data(), _msg.payload.size());
+  }
+
+  // Documentation inherited
+  protected: void flush_() override {}
+
+  private: std::vector<std::string> lines;
+};
 }  // namespace
 
 //////////////////////////////////////////////////
@@ -147,10 +179,16 @@ TEST(HydrodynamicsForceTable, RefusesBadText)
 /// Boxes with the table's drag alone settle where it carries their push,
 /// ahead and astern, on two tables at once, and on two tables that split
 /// one axis between them. One pushed by nothing in a current settles at the
-/// water's speed: the table reads the velocity through the water. A table that does not parse disables the plugin, so
-/// its good table adds nothing either: that box keeps accelerating.
+/// water's speed: the table reads the velocity through the water. A table
+/// that does not parse disables the plugin, so its good table adds nothing
+/// either: that box keeps accelerating, and the plugin says so once, at
+/// load, and nothing after.
 TEST(HydrodynamicsForceTable, SettlesWhereTheTableCarriesTheThrust)
 {
+  common::Console::SetVerbosity(1);
+  const auto log = std::make_shared<Log>();
+  common::Console::Root().RawLogger().sinks().push_back(log);
+
   TestFixture fixture(common::joinPaths(TEST_WORLD_DIR, "force_table.sdf"));
   const std::map<std::string, math::Vector3d> push{
     {"ahead", {25, 0, 0}}, {"astern", {-25, 0, 0}},
@@ -181,4 +219,8 @@ TEST(HydrodynamicsForceTable, SettlesWhereTheTableCarriesTheThrust)
   EXPECT_NEAR(1.0, velocity["in_current"].X(), 1e-2);
   // 25 N on 10 kg for the whole run.
   EXPECT_NEAR(2.5 * steps * 1e-3, velocity["bad_table"].X(), 0.1);
+  EXPECT_EQ(1u, log->Count("<force_table>"));
+  EXPECT_EQ(1u, log->Count("Model [bad_table] link [link]: <force_table> 2 "
+                           "is invalid: <input> [s] is not one of"));
+  EXPECT_EQ(0u, log->Count("no linear vel"));
 }

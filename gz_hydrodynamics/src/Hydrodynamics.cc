@@ -117,6 +117,10 @@ class gz::sim::maritime::HydrodynamicsPrivateData
   /// \brief Link entity
   public: Entity linkEntity;
 
+  /// \brief True when the configuration is invalid and the plugin does
+  /// nothing
+  public: bool disabled {false};
+
   /// \brief The centre of pressure: the point of the link, in the link
   /// frame, the coefficients are defined about. The velocity and the
   /// current are taken there and the wrench acts there. The link origin
@@ -492,11 +496,12 @@ void Hydrodynamics::Configure(
     }
   }
 
-  // Forces from tables. A table that does not parse disables the plugin, as
-  // a missing link does.
+  // Forces from tables. A table that does not parse disables the plugin.
+  int tableNumber = 0;
   for (auto elem = _sdf->FindElement("force_table"); elem;
        elem = elem->GetNextElement("force_table"))
   {
+    ++tableNumber;
     const auto text = [&elem](const std::string &_name,
                               const std::string &_default)
     {
@@ -513,10 +518,10 @@ void Hydrodynamics::Configure(
     }
     else
     {
-      gzerr << "Link [" << linkName << "]: <force_table> is invalid: "
-        << error << "; the plugin is disabled."
-        << std::endl;
-      this->dataPtr->linkEntity = kNullEntity;
+      gzerr << "Model [" << model.Name(_ecm) << "] link [" << linkName
+        << "]: <force_table> " << tableNumber << " is invalid: " << error
+        << "; the plugin is disabled." << std::endl;
+      this->dataPtr->disabled = true;
       return;
     }
   }
@@ -611,6 +616,9 @@ void Hydrodynamics::PreUpdate(
       const gz::sim::UpdateInfo &_info,
       gz::sim::EntityComponentManager &_ecm)
 {
+  if (this->dataPtr->disabled)
+    return;
+
   if (this->dataPtr->useCurrentTable)
   {
     this->dataPtr->SetWaterCurrentTable(_ecm, _info.simTime);
