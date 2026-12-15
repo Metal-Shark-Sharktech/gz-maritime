@@ -93,7 +93,15 @@ and nothing else. To see it against a newer upstream:
    depends on the wave core alone. This one stays here: it reads this
    repository's waves.
 
-This package is a fork until upstream has a current component its
-Hydrodynamics reads, and deltas 4 to 6. Retire it when a Gazebo release that
-ROS ships carries them all, and switch the vehicles back to
+8. **Force tables.** `<force_table>` adds a force or moment read from a
+   table against one component of the velocity relative to the water,
+   linear between points, at the centre of pressure with the damping. It
+   is for forces the linear and quadratic terms cannot follow, such as a
+   planing hull's resistance hump. Opt-in: without the element nothing
+   changes. Ours; not meant for upstream as it stands.
+
+Deltas 7 and 8 are ours and keep this package a fork while a vehicle uses
+them. The rest waits on upstream: a current component its Hydrodynamics reads,
+and deltas 4 to 6. Retire the fork when a Gazebo release that ROS ships carries
+those and no vehicle uses delta 7 or 8, and switch the vehicles back to
 `gz-sim-hydrodynamics-system`.

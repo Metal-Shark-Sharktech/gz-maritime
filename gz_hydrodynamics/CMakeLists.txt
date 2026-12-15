@@ -105,6 +105,12 @@ if(BUILD_TESTING)
   # The centre of pressure: a change of reference point for the whole model.
   gz_hydrodynamics_gtest(hydrodynamics_center_of_pressure_test)
 
+  # Force tables: how they are read, and bodies that settle on one.
+  gz_hydrodynamics_gtest(hydrodynamics_force_table_test)
+  if(TARGET hydrodynamics_force_table_test)
+    target_include_directories(hydrodynamics_force_table_test PRIVATE src)
+  endif()
+
   # The waves' water velocity is tested from gz_waves_buoyancy
   # (hydrodynamics_waves_test), whose system tags the world; this package
   # depends on the wave core alone.

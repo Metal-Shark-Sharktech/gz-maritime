@@ -20,6 +20,7 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include <Eigen/Eigen>
 
@@ -68,6 +69,9 @@ class gz::sim::maritime::HydrodynamicsPrivateData
   /// \brief Contains the linear stability derivatives like $X_u, Y_v,$ etc.
   public: double stabilityLinearTerms[36] = {0};
 
+  /// \brief Forces read from tables, applied with the damping.
+  public: std::vector<hydro::ForceTable> forceTables;
+
   /// \brief The Gazebo Transport node
   public: transport::Node node;
 
@@ -112,6 +116,10 @@ class gz::sim::maritime::HydrodynamicsPrivateData
 
   /// \brief Link entity
   public: Entity linkEntity;
+
+  /// \brief True when the configuration is invalid and the plugin does
+  /// nothing
+  public: bool disabled {false};
 
   /// \brief The centre of pressure: the point of the link, in the link
   /// frame, the coefficients are defined about. The velocity and the
@@ -488,6 +496,36 @@ void Hydrodynamics::Configure(
     }
   }
 
+  // Forces from tables. A table that does not parse disables the plugin.
+  int tableNumber = 0;
+  for (auto elem = _sdf->FindElement("force_table"); elem;
+       elem = elem->GetNextElement("force_table"))
+  {
+    ++tableNumber;
+    const auto text = [&elem](const std::string &_name,
+                              const std::string &_default)
+    {
+      return elem->HasElement(_name) ?
+        elem->Get<std::string>(_name) : _default;
+    };
+    std::string error;
+    auto table = hydro::parseForceTable(text("input", ""),
+      text("output", ""), text("symmetry", "none"), text("points", ""),
+      error);
+    if (table)
+    {
+      this->dataPtr->forceTables.push_back(*table);
+    }
+    else
+    {
+      gzerr << "Model [" << model.Name(_ecm) << "] link [" << linkName
+        << "]: <force_table> " << tableNumber << " is invalid: " << error
+        << "; the plugin is disabled." << std::endl;
+      this->dataPtr->disabled = true;
+      return;
+    }
+  }
+
   // The link's components this system reads. The world pose comes first:
   // the fluid added mass below can only be read once it exists.
   AddWorldPose(this->dataPtr->linkEntity, _ecm);
@@ -578,6 +616,9 @@ void Hydrodynamics::PreUpdate(
       const gz::sim::UpdateInfo &_info,
       gz::sim::EntityComponentManager &_ecm)
 {
+  if (this->dataPtr->disabled)
+    return;
+
   if (this->dataPtr->useCurrentTable)
   {
     this->dataPtr->SetWaterCurrentTable(_ecm, _info.simTime);
@@ -749,6 +790,11 @@ void Hydrodynamics::PreUpdate(
   const Eigen::Matrix<double, 6, 1> kDvec = Dmat * state;
 
   kTotalWrench += kDvec;
+
+  // Forces from tables, at the centre of pressure with the damping. They
+  // are given as applied, and kTotalWrench is applied negated.
+  for (const auto &table : this->dataPtr->forceTables)
+    kTotalWrench -= hydro::forceTableWrench(table, state);
 
   // Coriolis current-velocity correction for <fluid_added_mass>.
   //
